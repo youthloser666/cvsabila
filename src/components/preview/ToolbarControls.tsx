@@ -11,6 +11,7 @@ import {
   Package,
 } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
+import { usePoStore } from "../../hooks/usePoStore";
 import { useExportEngine } from "../../hooks/useExportEngine";
 import { Button } from "../ui/Button";
 
@@ -26,18 +27,35 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
   onOpenCatalog,
 }) => {
   const { invoice, setOrientation, zoom, setZoom, resetToSample } = useInvoiceStore();
+  const {
+    activeMode,
+    po,
+    setPoOrientation,
+    zoom: poZoom,
+    setZoom: setPoZoom,
+    resetToSamplePo,
+  } = usePoStore();
   const { isExporting, exportType, exportAsPdf, exportAsImage } = useExportEngine();
 
-  const isLandscape = invoice.pageOrientation === "landscape";
+  const isPo = activeMode === "po";
+  const isLandscape =
+    (isPo ? po.pageOrientation : invoice.pageOrientation) === "landscape";
+  const currentZoom = isPo ? poZoom : zoom;
+  const handleSetZoom = isPo ? setPoZoom : setZoom;
 
   const toggleOrientation = () => {
-    setOrientation(isLandscape ? "portrait" : "landscape");
+    const next = isLandscape ? "portrait" : "landscape";
+    if (isPo) {
+      setPoOrientation(next);
+    } else {
+      setOrientation(next);
+    }
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border border-apple-hairline rounded-lg shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-3 bg-white border border-apple-hairline rounded-lg shadow-sm">
       {/* Left: Orientation & Zoom Controls */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {/* Orientation Toggle Button */}
         <Button
           variant="secondary"
@@ -52,17 +70,17 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
         {/* Zoom Controls */}
         <div className="flex items-center border border-apple-hairline rounded-sm bg-apple-parchment/60 overflow-hidden">
           <button
-            onClick={() => setZoom(zoom - 0.1)}
+            onClick={() => handleSetZoom(currentZoom - 0.1)}
             className="p-1.5 hover:bg-black/5 text-apple-ink transition-colors"
             title="Perkecil"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
           <span className="text-[11px] font-bold px-2 text-apple-ink min-w-[45px] text-center">
-            {Math.round(zoom * 100)}%
+            {Math.round(currentZoom * 100)}%
           </span>
           <button
-            onClick={() => setZoom(zoom + 0.1)}
+            onClick={() => handleSetZoom(currentZoom + 0.1)}
             className="p-1.5 hover:bg-black/5 text-apple-ink transition-colors"
             title="Perbesar"
           >
@@ -73,7 +91,7 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setZoom(1.0)}
+          onClick={() => handleSetZoom(1.0)}
           title="Reset ukuran zoom 100%"
         >
           100%
@@ -81,7 +99,7 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
       </div>
 
       {/* Right: Actions, History, Templates, & Exports */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {onOpenHistory && (
           <Button
             variant="secondary"
@@ -109,9 +127,13 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
         <Button
           variant="ghost"
           size="sm"
-          onClick={resetToSample}
+          onClick={isPo ? resetToSamplePo : resetToSample}
           icon={<RefreshCw className="w-3.5 h-3.5" />}
-          title="Muat ulang contoh data asli PI026SMK291026.pdf"
+          title={
+            isPo
+              ? "Muat ulang contoh data asli PO Bayhaqi 18 Mei 2026.pdf"
+              : "Muat ulang contoh data asli PI026SMK291026.pdf"
+          }
         >
           Reset Contoh
         </Button>

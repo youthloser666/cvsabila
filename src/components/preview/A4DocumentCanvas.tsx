@@ -21,7 +21,7 @@ export const A4DocumentCanvas: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex flex-col items-center overflow-auto p-8 bg-[#4a4d52]/10 gap-8">
+    <div className="w-full h-full flex flex-col items-start sm:items-center overflow-auto p-3 sm:p-8 bg-[#4a4d52]/10 gap-6 sm:gap-8">
       {pages.map((pageSegment, pageIndex) => {
         return (
           <div

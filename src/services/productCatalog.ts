@@ -1,5 +1,6 @@
 import { catalogMemorySchema, productMasterSchema } from "../models/schemas";
 import { CatalogMemoryContainer, ProductMaster } from "../models/types";
+import { getOfflineItem, setOfflineItem } from "./indexedDb";
 
 const PRODUCT_STORAGE_KEY = "cv_sabila_product_catalog_v1";
 const API_BASE_URL = "http://localhost:3001/api/products";
@@ -114,35 +115,36 @@ export const DEFAULT_INITIAL_PRODUCTS: ProductMaster[] = [
 
 export function loadProductsFromStorage(): ProductMaster[] {
   try {
-    if (typeof localStorage === "undefined") {
-      return [...DEFAULT_INITIAL_PRODUCTS];
-    }
-    const raw = localStorage.getItem(PRODUCT_STORAGE_KEY);
-    if (!raw) {
+    const stored = getOfflineItem<ProductMaster[]>(PRODUCT_STORAGE_KEY);
+    if (!stored) {
       saveProductsToStorage(DEFAULT_INITIAL_PRODUCTS);
       return [...DEFAULT_INITIAL_PRODUCTS];
     }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed;
+    if (Array.isArray(stored)) {
+      return stored;
     }
     return [...DEFAULT_INITIAL_PRODUCTS];
-  } catch (err) {
+  } catch {
     return [...DEFAULT_INITIAL_PRODUCTS];
   }
 }
 
 export function saveProductsToStorage(products: ProductMaster[]): void {
   try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(PRODUCT_STORAGE_KEY, JSON.stringify(products));
-    }
+    setOfflineItem(PRODUCT_STORAGE_KEY, products);
   } catch (err) {
-    console.error("Could not save products to local storage:", err);
+    console.error("Could not save products to offline storage:", err);
   }
 }
 
+function isLocalBackendAvailable(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1";
+}
+
 export async function fetchProductsFromApi(): Promise<ProductMaster[] | null> {
+  if (!isLocalBackendAvailable()) return null;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 1500);
@@ -163,6 +165,7 @@ export async function fetchProductsFromApi(): Promise<ProductMaster[] | null> {
 }
 
 export async function saveProductToApi(product: Partial<ProductMaster>): Promise<ProductMaster | null> {
+  if (!isLocalBackendAvailable()) return null;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2000);
@@ -183,6 +186,7 @@ export async function saveProductToApi(product: Partial<ProductMaster>): Promise
 }
 
 export async function deleteProductFromApi(id: string): Promise<boolean> {
+  if (!isLocalBackendAvailable()) return false;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2000);

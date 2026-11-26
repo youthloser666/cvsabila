@@ -6,7 +6,13 @@ import { generateNextInvoiceNumber } from "../../models/schemas";
 import { Input } from "../ui/Input";
 
 export const ConsigneeForm: React.FC = () => {
-  const { invoice, updateInvoiceMetadata, updateConsignee, setCurrencyAndSync } = useInvoiceStore();
+  const {
+    invoice,
+    updateInvoiceMetadata,
+    updateConsignee,
+    updateTermsAndBanking,
+    setCurrencyAndSync,
+  } = useInvoiceStore();
 
   const handleRegenerateNumber = () => {
     const history = loadInvoicesFromStorage();
@@ -155,6 +161,13 @@ export const ConsigneeForm: React.FC = () => {
             placeholder="Indonesia, Jakarta"
           />
         </div>
+
+        <Input
+          label="Nama Pembeli / Buyer Signer (di bawah Buyer)"
+          value={invoice.buyerSigner}
+          onChange={(e) => updateTermsAndBanking({ buyerSigner: e.target.value })}
+          placeholder="PT.KAFE BATAVIA FATAHILLAH"
+        />
       </div>
     </div>
   );

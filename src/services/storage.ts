@@ -1,13 +1,15 @@
-import { CompanyProfile, Invoice, InvoiceTemplate } from "../models/types";
+import { CompanyProfile, Invoice, InvoiceTemplate, PurchaseOrder } from "../models/types";
+import { getOfflineItem, setOfflineItem } from "./indexedDb";
 
 const SETTINGS_KEY = "cvsabila_settings";
 const INVOICES_KEY = "cvsabila_invoices";
 const TEMPLATES_KEY = "cvsabila_templates";
+const PO_KEY = "cvsabila_purchase_orders";
 
 // Company Profile Persistence
 export function saveProfileToStorage(profile: CompanyProfile): void {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(profile));
+    setOfflineItem(SETTINGS_KEY, profile);
   } catch (err) {
     console.error("Failed to save profile to storage:", err);
   }
@@ -15,9 +17,7 @@ export function saveProfileToStorage(profile: CompanyProfile): void {
 
 export function loadProfileFromStorage(): CompanyProfile | null {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as CompanyProfile;
+    return getOfflineItem<CompanyProfile>(SETTINGS_KEY);
   } catch (err) {
     console.error("Failed to load profile from storage:", err);
     return null;
@@ -27,7 +27,7 @@ export function loadProfileFromStorage(): CompanyProfile | null {
 // Invoices Archive & History Persistence
 export function saveInvoicesToStorage(invoices: Invoice[]): void {
   try {
-    localStorage.setItem(INVOICES_KEY, JSON.stringify(invoices));
+    setOfflineItem(INVOICES_KEY, invoices);
   } catch (err) {
     console.error("Failed to save invoices to storage:", err);
   }
@@ -35,9 +35,7 @@ export function saveInvoicesToStorage(invoices: Invoice[]): void {
 
 export function loadInvoicesFromStorage(): Invoice[] {
   try {
-    const raw = localStorage.getItem(INVOICES_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as Invoice[];
+    return getOfflineItem<Invoice[]>(INVOICES_KEY) || [];
   } catch (err) {
     console.error("Failed to load invoices from storage:", err);
     return [];
@@ -83,7 +81,7 @@ export function saveTemplate(template: InvoiceTemplate): void {
     } else {
       updated = [template, ...existing];
     }
-    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(updated));
+    setOfflineItem(TEMPLATES_KEY, updated);
   } catch (err) {
     console.error("Failed to save template:", err);
   }
@@ -91,9 +89,7 @@ export function saveTemplate(template: InvoiceTemplate): void {
 
 export function loadTemplates(): InvoiceTemplate[] {
   try {
-    const raw = localStorage.getItem(TEMPLATES_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as InvoiceTemplate[];
+    return getOfflineItem<InvoiceTemplate[]>(TEMPLATES_KEY) || [];
   } catch (err) {
     console.error("Failed to load templates:", err);
     return [];
@@ -104,8 +100,53 @@ export function deleteTemplate(id: string): void {
   try {
     const existing = loadTemplates();
     const filtered = existing.filter((t) => t.id !== id);
-    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(filtered));
+    setOfflineItem(TEMPLATES_KEY, filtered);
   } catch (err) {
     console.error("Failed to delete template:", err);
+  }
+}
+
+// Purchase Orders Archive & History Persistence
+export function savePosToStorage(pos: PurchaseOrder[]): void {
+  try {
+    setOfflineItem(PO_KEY, pos);
+  } catch (err) {
+    console.error("Failed to save purchase orders to storage:", err);
+  }
+}
+
+export function loadPosFromStorage(): PurchaseOrder[] {
+  try {
+    return getOfflineItem<PurchaseOrder[]>(PO_KEY) || [];
+  } catch (err) {
+    console.error("Failed to load purchase orders from storage:", err);
+    return [];
+  }
+}
+
+export function savePoToHistory(po: PurchaseOrder): void {
+  try {
+    const existing = loadPosFromStorage();
+    const index = existing.findIndex((item) => item.id === po.id);
+    let updated: PurchaseOrder[];
+    if (index >= 0) {
+      updated = [...existing];
+      updated[index] = po;
+    } else {
+      updated = [po, ...existing];
+    }
+    savePosToStorage(updated);
+  } catch (err) {
+    console.error("Failed to save purchase order to history:", err);
+  }
+}
+
+export function deletePoFromHistory(id: string): void {
+  try {
+    const existing = loadPosFromStorage();
+    const filtered = existing.filter((item) => item.id !== id);
+    savePosToStorage(filtered);
+  } catch (err) {
+    console.error("Failed to delete purchase order from history:", err);
   }
 }

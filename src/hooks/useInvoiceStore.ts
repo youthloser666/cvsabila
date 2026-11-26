@@ -331,7 +331,12 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
         saveProfileToStorage(newProfile);
         return {
           profile: newProfile,
-          invoice: { ...state.invoice, shipper: newProfile },
+          invoice: {
+            ...state.invoice,
+            shipper: newProfile,
+            shipperSigner: newProfile.authorizedSigner,
+            shipperSignatureUrl: newProfile.defaultSignature || null,
+          },
         };
       });
     },

@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { useInvoiceStore } from "./useInvoiceStore";
+import { usePoStore } from "./usePoStore";
 import { generateHighResImage } from "../services/exportImage";
 import { generateA4Pdf } from "../services/exportPdf";
 import { splitInvoicePages } from "../services/pagination";
 
 export function useExportEngine() {
   const { invoice } = useInvoiceStore();
+  const { activeMode, po } = usePoStore();
   const [isExporting, setIsExporting] = useState(false);
   const [exportType, setExportType] = useState<"pdf" | "image" | null>(null);
+
+  const activeNumber = activeMode === "po" ? po.poNumber : invoice.invoiceNumber;
+  const activeOrientation =
+    activeMode === "po" ? po.pageOrientation : invoice.pageOrientation;
 
   // Helper to trigger browser download
   const triggerBrowserDownload = (dataUrl: string, fileName: string) => {
@@ -20,8 +26,8 @@ export function useExportEngine() {
   };
 
   const getCleanFileName = (extension: string) => {
-    const safeNumber = invoice.invoiceNumber.replace(/[\/\\?%*:|"<>]/g, "_");
-    return `${safeNumber}_${invoice.pageOrientation}.${extension}`;
+    const safeNumber = activeNumber.replace(/[\/\\?%*:|"<>]/g, "_");
+    return `${safeNumber}_${activeOrientation}.${extension}`;
   };
 
   const exportAsImage = async (format: "png" | "jpeg" = "png") => {
@@ -80,10 +86,13 @@ export function useExportEngine() {
       setIsExporting(true);
       setExportType("pdf");
 
-      const pages = splitInvoicePages(invoice.items, invoice.pageOrientation);
+      const pages =
+        activeMode === "po"
+          ? splitInvoicePages(po.items, po.pageOrientation)
+          : splitInvoicePages(invoice.items, invoice.pageOrientation);
 
       const doc = await generateA4Pdf({
-        orientation: invoice.pageOrientation,
+        orientation: activeOrientation,
         totalPages: pages.length,
       });
 

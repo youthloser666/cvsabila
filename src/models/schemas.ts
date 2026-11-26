@@ -160,3 +160,121 @@ export function generateNextInvoiceNumber(
   const nextSeq = maxSeq + 1;
   return `${String(nextSeq).padStart(3, "0")}${matchedSuffix}`;
 }
+
+// Purchase Order (PO) Schemas & Helpers
+export const vendorInfoSchema = z.object({
+  companyName: z.string().min(1, "Nama vendor wajib diisi"),
+  address: z.string().min(1, "Alamat vendor wajib diisi"),
+  phone: z.string().optional(),
+});
+
+export const placeOfDeliverySchema = z.object({
+  companyName: z.string().min(1, "Nama penerima wajib diisi"),
+  address: z.string().min(1, "Alamat tujuan wajib diisi"),
+  cityRegion: z.string().min(1),
+  phone: z.string(),
+});
+
+export const purchaseOrderItemSchema = z.object({
+  id: z.string(),
+  sequenceNo: z.number().int().min(1),
+  project: z.string(),
+  productCode: z.string().min(1, "Kode barang wajib diisi"),
+  photoUrl: z.string().nullable().optional(),
+  description: z.string().min(1, "Deskripsi barang wajib diisi"),
+  dimDia: z.number().positive().nullable().optional(),
+  dimL: z.number().positive().nullable().optional(),
+  dimW: z.number().positive().nullable().optional(),
+  dimH: z.number().positive().nullable().optional(),
+  quantity: z.number().int().min(1, "Jumlah minimal 1"),
+  unit: z.string().min(1).default("PCS"),
+  unitPrice: z.number().min(0, "Harga satuan minimal 0"),
+  discountPercent: z.number().min(0).max(100).default(0),
+  amount: z.number().min(0),
+});
+
+export const poTermsSchema = z.object({
+  paymentTerms: z.string(),
+  deliveryBy: z.string(),
+  packingBy: z.string(),
+});
+
+export const purchaseOrderSchema = z.object({
+  id: z.string(),
+  poNumber: z.string().min(1, "Nomor PO wajib diisi"),
+  title: z.literal("PURCHASE ORDER"),
+  dateOfIssued: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+  dateOfDelivered: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+  vendor: vendorInfoSchema,
+  placeOfDelivery: placeOfDeliverySchema,
+  currency: z.enum(["IDR", "USD"]).default("IDR"),
+  items: z.array(purchaseOrderItemSchema),
+  subTotal: z.number().min(0),
+  totalOrder: z.number().min(0),
+  dpPercent: z.number().min(0).max(100),
+  dpAmount: z.number().min(0),
+  balanceAmount: z.number().min(0),
+  notes: z.array(z.string()),
+  remarks: z.array(z.string()),
+  terms: poTermsSchema,
+  orderedBy: z.string(),
+  confirmedBy: z.string(),
+  pageOrientation: z.enum(["portrait", "landscape"]),
+  status: z.enum(["draft", "finalized"]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export function calculatePoLineAmount(
+  unitPrice: number,
+  quantity: number,
+  discountPercent = 0
+): number {
+  const clampedDisc = Math.min(Math.max(discountPercent, 0), 100);
+  return Math.round(unitPrice * quantity * (1 - clampedDisc / 100) * 100) / 100;
+}
+
+export function calculatePoTotals(
+  items: { amount: number }[],
+  dpPercent = 50
+): {
+  subTotal: number;
+  totalOrder: number;
+  dpAmount: number;
+  balanceAmount: number;
+} {
+  const clampedDp = Math.min(Math.max(dpPercent, 0), 100);
+  const subTotal =
+    Math.round(items.reduce((sum, item) => sum + item.amount, 0) * 100) / 100;
+  const totalOrder = subTotal;
+  const dpAmount = Math.round(totalOrder * (clampedDp / 100) * 100) / 100;
+  const balanceAmount = Math.round((totalOrder - dpAmount) * 100) / 100;
+  return { subTotal, totalOrder, dpAmount, balanceAmount };
+}
+
+export function generateNextPoNumber(
+  existingNumbers: string[],
+  fallbackYear = "2026"
+): string {
+  const defaultSuffix = `/SMK-V/${fallbackYear}`;
+  if (!existingNumbers || existingNumbers.length === 0) {
+    return `PO.014${defaultSuffix}`;
+  }
+
+  let maxSeq = 13; // Base starting point so the first default is PO.014
+  let matchedSuffix = defaultSuffix;
+
+  for (const num of existingNumbers) {
+    const match = num.match(/^PO\.(\d+)\/(.*)$/i);
+    if (match) {
+      const val = parseInt(match[1], 10);
+      if (!isNaN(val) && val > maxSeq) {
+        maxSeq = val;
+        matchedSuffix = `/${match[2]}`;
+      }
+    }
+  }
+
+  const nextSeq = maxSeq + 1;
+  return `PO.${String(nextSeq).padStart(3, "0")}${matchedSuffix}`;
+}

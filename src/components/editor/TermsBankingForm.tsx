@@ -1,24 +1,12 @@
 import React, { useState } from "react";
-import { Upload, Trash2, PenTool, Plus, ChevronUp, ChevronDown, RotateCcw } from "lucide-react";
+import { Trash2, Plus, ChevronUp, ChevronDown, RotateCcw } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
 import { DEFAULT_COMPANY_PROFILE } from "../../assets/svk-logo";
-import { pickImageAsBase64 } from "../../services/imagePicker";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 
 export const TermsBankingForm: React.FC = () => {
-  const { invoice, updateTermsAndBanking, setSellerSignature } = useInvoiceStore();
-
-  const handleUploadSignature = async () => {
-    const base64 = await pickImageAsBase64();
-    if (base64) {
-      setSellerSignature(base64);
-    }
-  };
-
-  const handleRemoveSignature = () => {
-    setSellerSignature(null);
-  };
+  const { invoice, updateTermsAndBanking } = useInvoiceStore();
 
   const [newStatement, setNewStatement] = useState("");
 
@@ -92,72 +80,6 @@ export const TermsBankingForm: React.FC = () => {
             value={invoice.bankAccountName}
             onChange={(e) => updateTermsAndBanking({ bankAccountName: e.target.value })}
             placeholder="SYARIF IHSANUDDIN"
-          />
-        </div>
-      </div>
-
-      {/* Signatures & TTD Seller Upload */}
-      <div className="space-y-3 pt-3 border-t border-apple-divider">
-        <h4 className="text-xs font-bold text-apple-ink uppercase tracking-wider">
-          Otorisasi & Tanda Tangan Seller
-        </h4>
-
-        {/* TTD Seller Upload Widget */}
-        <div className="p-3 bg-apple-parchment/60 border border-apple-hairline rounded-md">
-          <span className="block text-xs font-semibold uppercase tracking-wider text-apple-ink-muted mb-2">
-            Gambar Tanda Tangan Seller (di bawah Best Regard)
-          </span>
-          <div className="flex items-center gap-4">
-            {invoice.shipperSignatureUrl ? (
-              <div className="bg-white p-2 border border-apple-hairline rounded-sm h-16 w-36 flex items-center justify-center">
-                <img
-                  src={invoice.shipperSignatureUrl}
-                  alt="TTD Seller"
-                  className="max-h-full max-w-full object-contain"
-                />
-              </div>
-            ) : (
-              <div className="h-16 w-36 border border-dashed border-apple-hairline rounded-sm flex flex-col items-center justify-center text-[10px] text-apple-ink-muted">
-                <PenTool className="w-4 h-4 mb-1 opacity-50" />
-                <span>Belum ada TTD</span>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Upload className="w-3.5 h-3.5" />}
-                onClick={handleUploadSignature}
-              >
-                Upload TTD Seller
-              </Button>
-              {invoice.shipperSignatureUrl && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  icon={<Trash2 className="w-3.5 h-3.5" />}
-                  onClick={handleRemoveSignature}
-                >
-                  Hapus TTD
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-          <Input
-            label="Nama Penjual / Shipper Signer (Best Regard)"
-            value={invoice.shipperSigner}
-            onChange={(e) => updateTermsAndBanking({ shipperSigner: e.target.value })}
-            placeholder="Syarif Ihsanuddin"
-          />
-          <Input
-            label="Nama Pembeli / Buyer Signer"
-            value={invoice.buyerSigner}
-            onChange={(e) => updateTermsAndBanking({ buyerSigner: e.target.value })}
-            placeholder="PT.KAFE BATAVIA FATAHILLAH"
           />
         </div>
       </div>

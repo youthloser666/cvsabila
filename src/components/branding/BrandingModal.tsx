@@ -1,7 +1,12 @@
-import React, { useState } from "react";
-import { Upload, Trash2, Building, PenTool } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Upload, Trash2, Building, PenTool, Download, Database } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
 import { pickImageAsBase64 } from "../../services/imagePicker";
+import {
+  exportFullBackupWithNativeDialog,
+  parseFullBackupJson,
+  restoreFullBackup,
+} from "../../services/fullBackup";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
@@ -14,9 +19,10 @@ interface BrandingModalProps {
 export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose }) => {
   const { profile, updateProfile, setSellerSignature } = useInvoiceStore();
   const [formData, setFormData] = useState({ ...profile });
+  const backupInputRef = useRef<HTMLInputElement>(null);
 
   const handleLogoUpload = async () => {
-    const base64 = await pickImageAsBase64();
+    const base64 = await pickImageAsBase64({ maxDimension: 600, quality: 0.85 });
     if (base64) {
       setFormData((prev) => ({ ...prev, logoDataUrl: base64 }));
     }
@@ -27,11 +33,45 @@ export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose })
   };
 
   const handleSignatureUpload = async () => {
-    const base64 = await pickImageAsBase64();
+    const base64 = await pickImageAsBase64({ maxDimension: 600, quality: 0.85 });
     if (base64) {
       setFormData((prev) => ({ ...prev, defaultSignature: base64 }));
       setSellerSignature(base64);
     }
+  };
+
+  const handleExportBackup = async () => {
+    const res = await exportFullBackupWithNativeDialog();
+    if (res.success && !res.cancelled) {
+      alert(`Full Backup berhasil disimpan ke: ${res.filePath}`);
+    } else if (!res.cancelled && res.error) {
+      alert(`Gagal mengekspor backup: ${res.error}`);
+    }
+  };
+
+  const handleRestoreBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const text = evt.target?.result as string;
+        const parsed = parseFullBackupJson(text);
+        if (
+          confirm(
+            `Pulihkan backup (${parsed.products.length} produk, ${parsed.invoices.length} invoice, ${parsed.purchaseOrders.length} PO)? Aplikasi akan dimuat ulang.`
+          )
+        ) {
+          await restoreFullBackup(parsed);
+          window.location.reload();
+        }
+      } catch (err) {
+        alert("Gagal memulihkan backup: " + (err as Error).message);
+      } finally {
+        if (backupInputRef.current) backupInputRef.current.value = "";
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleRemoveSignature = () => {
@@ -190,6 +230,44 @@ export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose })
             onChange={(e) => setFormData({ ...formData, authorizedSigner: e.target.value })}
             placeholder="Syarif Ihsanuddin"
           />
+        </div>
+
+        {/* Offline Database Full Backup & Restore */}
+        <div className="p-3.5 bg-apple-parchment/60 border border-apple-hairline rounded-md space-y-2">
+          <div className="flex items-center gap-2">
+            <Database className="w-4 h-4 text-apple-blue" />
+            <h4 className="text-xs font-bold text-apple-ink uppercase tracking-wider">
+              Backup & Restore Database Offline (.json)
+            </h4>
+          </div>
+          <p className="text-[11px] text-apple-ink-muted">
+            Simpan seluruh Katalog Barang (termasuk foto terkompresi), riwayat Invoice, Purchase Order, dan Profil Perusahaan ke satu file JSON offline.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Download className="w-3.5 h-3.5" />}
+              onClick={handleExportBackup}
+            >
+              Backup Lengkap (.json)
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Upload className="w-3.5 h-3.5" />}
+              onClick={() => backupInputRef.current?.click()}
+            >
+              Restore Backup (.json)
+            </Button>
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleRestoreBackup}
+              className="hidden"
+            />
+          </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t border-apple-divider">

@@ -1,6 +1,5 @@
 import {
   InvoiceItem,
-  InvoicePageSegment,
   PageOrientation,
   PaginationConfig,
 } from "../models/types";
@@ -17,10 +16,22 @@ export const PORTRAIT_PAGINATION: PaginationConfig = {
   maxItemsLastPageWithFooter: 10,
 };
 
-export function splitInvoicePages(
-  items: InvoiceItem[],
+export interface PaginatedSegment<T> {
+  pageNumber: number;
+  totalPages: number;
+  isFirstPage: boolean;
+  isLastPage: boolean;
+  items: T[];
+  startIndex: number;
+  showMainHeader: boolean;
+  showShipperConsignee: boolean;
+  showTotalsAndSignatures: boolean;
+}
+
+export function splitInvoicePages<T = InvoiceItem>(
+  items: T[],
   orientation: PageOrientation
-): InvoicePageSegment[] {
+): PaginatedSegment<T>[] {
   const config =
     orientation === "landscape" ? LANDSCAPE_PAGINATION : PORTRAIT_PAGINATION;
 
@@ -42,7 +53,7 @@ export function splitInvoicePages(
   }
 
   // Multi-page document
-  const pages: InvoicePageSegment[] = [];
+  const pages: PaginatedSegment<T>[] = [];
   let remaining = [...items];
   let currentOffset = 0;
 

@@ -20,12 +20,12 @@ export const InvoiceEditor: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-white border border-apple-hairline rounded-lg shadow-sm overflow-hidden">
       {/* Editor Tabs Navigation */}
-      <div className="flex border-b border-apple-divider bg-apple-parchment/70 px-2 pt-2 gap-1 shrink-0">
+      <div className="flex overflow-x-auto border-b border-apple-divider bg-apple-parchment/70 px-2 pt-2 gap-1 shrink-0">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-3 py-2 text-xs font-semibold rounded-t-sm transition-all border-b-2 ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-t-sm transition-all border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === tab.id
                 ? "bg-white text-apple-blue border-apple-blue shadow-sm"
                 : "text-apple-ink-muted hover:text-apple-ink border-transparent"
@@ -38,7 +38,7 @@ export const InvoiceEditor: React.FC = () => {
       </div>
 
       {/* Tab Content Body */}
-      <div className="flex-1 p-5 overflow-y-auto">
+      <div className="flex-1 p-3 sm:p-5 overflow-y-auto">
         {activeTab === "doc" && <ConsigneeForm />}
         {activeTab === "items" && <ItemsTableForm />}
         {activeTab === "banking" && <TermsBankingForm />}
