@@ -1,6 +1,9 @@
+import { isCloudinaryConfigured, uploadAssetOrFallback } from "./cloudinary";
+
 export interface ImagePickerOptions {
   maxDimension?: number;
   quality?: number;
+  cloudinaryFolder?: string;
 }
 
 export async function compressImageDataUrl(
@@ -85,6 +88,15 @@ export async function pickImageAsBase64(
           return;
         }
         const compressed = await compressImageDataUrl(raw, options);
+        if (options.cloudinaryFolder && isCloudinaryConfigured()) {
+          const uploadedUrl = await uploadAssetOrFallback(
+            compressed,
+            options.cloudinaryFolder,
+            compressed
+          );
+          resolve(uploadedUrl);
+          return;
+        }
         resolve(compressed);
       };
       reader.onerror = () => {

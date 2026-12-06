@@ -9,6 +9,13 @@ import {
   saveProductsToStorage,
   saveProductToApi,
 } from "../services/productCatalog";
+import {
+  deleteProductFromCloud,
+  fetchCloudProducts,
+  upsertProductsBatchToCloud,
+  upsertProductToCloud,
+} from "../services/cloudSync";
+import { useAuthStore } from "./useAuthStore";
 
 interface ProductStoreState {
   products: ProductMaster[];
@@ -40,6 +47,7 @@ interface ProductStoreState {
   exportCatalog: (companyName?: string) => Promise<ExportDialogResult>;
   getProductByCode: (code: string) => ProductMaster | undefined;
   syncFromBackend: () => Promise<void>;
+  hydrateFromCloud: (products: ProductMaster[]) => void;
 }
 
 export const useProductStore = create<ProductStoreState>((set, get) => ({
@@ -79,8 +87,13 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     set({ products: updatedList });
     saveProductsToStorage(updatedList);
 
-    // Sync with Bun server in background if available
+    // Sync with Bun server and Supabase cloud in background
     saveProductToApi(newProduct).catch(() => {});
+    upsertProductToCloud(newProduct)
+      .then((ok) => {
+        if (ok) useAuthStore.getState().setCloudSyncStatus("synced", new Date().toISOString());
+      })
+      .catch(() => {});
 
     return newProduct;
   },
@@ -103,8 +116,13 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     set({ products: updatedList });
     saveProductsToStorage(updatedList);
 
-    // Sync with Bun server in background if available
+    // Sync with Bun server and Supabase cloud in background
     saveProductToApi(updatedItem).catch(() => {});
+    upsertProductToCloud(updatedItem)
+      .then((ok) => {
+        if (ok) useAuthStore.getState().setCloudSyncStatus("synced", new Date().toISOString());
+      })
+      .catch(() => {});
 
     return updatedItem;
   },
@@ -114,8 +132,13 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     set({ products: updatedList });
     saveProductsToStorage(updatedList);
 
-    // Sync with Bun server in background if available
+    // Sync with Bun server and Supabase cloud in background
     deleteProductFromApi(id).catch(() => {});
+    deleteProductFromCloud(id)
+      .then((ok) => {
+        if (ok) useAuthStore.getState().setCloudSyncStatus("synced", new Date().toISOString());
+      })
+      .catch(() => {});
   },
 
   importCatalog: (incoming, mergeMode = "merge") => {
@@ -138,6 +161,7 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
 
     set({ products: finalProducts });
     saveProductsToStorage(finalProducts);
+    upsertProductsBatchToCloud(finalProducts).catch(() => {});
   },
 
   exportCatalog: async (companyName) => {
@@ -154,6 +178,12 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
   syncFromBackend: async () => {
     set({ isLoading: true });
     try {
+      const cloudProducts = await fetchCloudProducts();
+      if (cloudProducts && cloudProducts.length > 0) {
+        set({ products: cloudProducts });
+        saveProductsToStorage(cloudProducts);
+        return;
+      }
       const serverProducts = await fetchProductsFromApi();
       if (serverProducts && serverProducts.length > 0) {
         set({ products: serverProducts });
@@ -161,5 +191,11 @@ export const useProductStore = create<ProductStoreState>((set, get) => ({
     } finally {
       set({ isLoading: false });
     }
+  },
+
+  hydrateFromCloud: (cloudProducts) => {
+    if (cloudProducts.length === 0) return;
+    saveProductsToStorage(cloudProducts);
+    set({ products: cloudProducts });
   },
 }));

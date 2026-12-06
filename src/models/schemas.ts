@@ -225,13 +225,46 @@ export const purchaseOrderSchema = z.object({
   updatedAt: z.string(),
 });
 
+export interface PoLineBreakdown {
+  grossAmount: number;
+  discountPercent: number;
+  discountAmount: number;
+  actualUnitPrice: number;
+  actualAmount: number;
+}
+
+export function calculatePoLineBreakdown(
+  unitPrice: number,
+  quantity: number,
+  discountPercent = 0
+): PoLineBreakdown {
+  const safePrice = Math.max(0, Number.isFinite(unitPrice) ? unitPrice : 0);
+  const safeQty = Math.max(0, Number.isFinite(quantity) ? quantity : 0);
+  const clampedDisc = Math.min(
+    Math.max(Number.isFinite(discountPercent) ? discountPercent : 0, 0),
+    100
+  );
+  const grossAmount = Math.round(safePrice * safeQty * 100) / 100;
+  const discountAmount =
+    Math.round(grossAmount * (clampedDisc / 100) * 100) / 100;
+  const actualAmount = Math.round((grossAmount - discountAmount) * 100) / 100;
+  const actualUnitPrice =
+    Math.round(safePrice * (1 - clampedDisc / 100) * 100) / 100;
+  return {
+    grossAmount,
+    discountPercent: clampedDisc,
+    discountAmount,
+    actualUnitPrice,
+    actualAmount,
+  };
+}
+
 export function calculatePoLineAmount(
   unitPrice: number,
   quantity: number,
   discountPercent = 0
 ): number {
-  const clampedDisc = Math.min(Math.max(discountPercent, 0), 100);
-  return Math.round(unitPrice * quantity * (1 - clampedDisc / 100) * 100) / 100;
+  return calculatePoLineBreakdown(unitPrice, quantity, discountPercent).actualAmount;
 }
 
 export function calculatePoTotals(

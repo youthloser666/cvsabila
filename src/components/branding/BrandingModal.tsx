@@ -1,7 +1,14 @@
-import React, { useRef, useState } from "react";
-import { Upload, Trash2, Building, PenTool, Download, Database } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Upload, Trash2, Building, PenTool, Download, Database, Cloud, RefreshCw } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
+import { usePoStore } from "../../hooks/usePoStore";
+import { useProductStore } from "../../hooks/useProductStore";
+import { useAuthStore } from "../../hooks/useAuthStore";
 import { pickImageAsBase64 } from "../../services/imagePicker";
+import { isCloudinaryConfigured } from "../../services/cloudinary";
+import { isSupabaseConfigured } from "../../services/supabaseClient";
+import { fetchCloudWorkspace } from "../../services/cloudSync";
+import { migrateLocalDataToCloud } from "../../services/cloudMigration";
 import {
   exportFullBackupWithNativeDialog,
   parseFullBackupJson,
@@ -17,14 +24,30 @@ interface BrandingModalProps {
 }
 
 export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose }) => {
-  const { profile, updateProfile, setSellerSignature } = useInvoiceStore();
+  const { profile, updateProfile, setSellerSignature, hydrateFromCloud: hydrateInvoices } = useInvoiceStore();
+  const { hydrateFromCloud: hydratePos } = usePoStore();
+  const { hydrateFromCloud: hydrateProducts } = useProductStore();
+  const { step: authStep, setCloudSyncStatus } = useAuthStore();
+
   const [formData, setFormData] = useState({ ...profile });
+  const [migrationStatus, setMigrationStatus] = useState<string | null>(null);
+  const [isMigrating, setIsMigrating] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setFormData({ ...profile });
+    }
+  }, [isOpen, profile]);
+
   const handleLogoUpload = async () => {
-    const base64 = await pickImageAsBase64({ maxDimension: 600, quality: 0.85 });
-    if (base64) {
-      setFormData((prev) => ({ ...prev, logoDataUrl: base64 }));
+    const uploadedOrBase64 = await pickImageAsBase64({
+      maxDimension: 600,
+      quality: 0.85,
+      cloudinaryFolder: "branding",
+    });
+    if (uploadedOrBase64) {
+      setFormData((prev) => ({ ...prev, logoDataUrl: uploadedOrBase64 }));
     }
   };
 
@@ -33,10 +56,69 @@ export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose })
   };
 
   const handleSignatureUpload = async () => {
-    const base64 = await pickImageAsBase64({ maxDimension: 600, quality: 0.85 });
-    if (base64) {
-      setFormData((prev) => ({ ...prev, defaultSignature: base64 }));
-      setSellerSignature(base64);
+    const uploadedOrBase64 = await pickImageAsBase64({
+      maxDimension: 600,
+      quality: 0.85,
+      cloudinaryFolder: "branding",
+    });
+    if (uploadedOrBase64) {
+      setFormData((prev) => ({ ...prev, defaultSignature: uploadedOrBase64 }));
+      setSellerSignature(uploadedOrBase64);
+    }
+  };
+
+  const handleMigrateToCloud = async () => {
+    if (!isSupabaseConfigured()) {
+      alert("Supabase belum dikonfigurasi pada environment variables (.env / Vercel).");
+      return;
+    }
+    if (authStep !== "unlocked") {
+      alert("Silakan login terlebih dahulu untuk melakukan migrasi ke cloud.");
+      return;
+    }
+    setIsMigrating(true);
+    setCloudSyncStatus("syncing");
+    try {
+      const summary = await migrateLocalDataToCloud((msg) => setMigrationStatus(msg));
+      const snap = await fetchCloudWorkspace();
+      if (snap) {
+        hydrateInvoices(snap.profile, snap.invoices);
+        hydratePos(snap.purchaseOrders);
+        hydrateProducts(snap.products);
+      }
+      setCloudSyncStatus("synced", new Date().toISOString());
+      setMigrationStatus(
+        `Selesai: ${summary.uploadedImages} gambar ke Cloudinary, ${summary.migratedProducts} produk, ${summary.migratedInvoices} invoice, ${summary.migratedPos} PO tersinkron.`
+      );
+    } catch (err) {
+      setCloudSyncStatus("error");
+      setMigrationStatus("Migrasi gagal: " + (err as Error).message);
+    } finally {
+      setIsMigrating(false);
+    }
+  };
+
+  const handlePullFromCloud = async () => {
+    if (!isSupabaseConfigured() || authStep !== "unlocked") return;
+    setIsMigrating(true);
+    setCloudSyncStatus("syncing");
+    setMigrationStatus("Mengambil data terbaru dari Supabase...");
+    try {
+      const snap = await fetchCloudWorkspace();
+      if (snap) {
+        hydrateInvoices(snap.profile, snap.invoices);
+        hydratePos(snap.purchaseOrders);
+        hydrateProducts(snap.products);
+        setCloudSyncStatus("synced", new Date().toISOString());
+        setMigrationStatus(
+          `Tersinkron: ${snap.products.length} produk, ${snap.invoices.length} invoice, ${snap.purchaseOrders.length} PO.`
+        );
+      } else {
+        setCloudSyncStatus("error");
+        setMigrationStatus("Gagal mengambil data dari cloud.");
+      }
+    } finally {
+      setIsMigrating(false);
     }
   };
 
@@ -230,6 +312,66 @@ export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose })
             onChange={(e) => setFormData({ ...formData, authorizedSigner: e.target.value })}
             placeholder="Syarif Ihsanuddin"
           />
+        </div>
+
+        {/* Cloud Sync & Local-to-Cloud Migration (Supabase + Cloudinary) */}
+        <div className="p-3.5 bg-blue-50/50 border border-blue-200/80 rounded-md space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-apple-blue" />
+              <h4 className="text-xs font-bold text-apple-ink uppercase tracking-wider">
+                Cloud Sync &amp; Migrasi (Supabase + Cloudinary)
+              </h4>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+              <span
+                className={`px-2 py-0.5 rounded-full ${
+                  isSupabaseConfigured()
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                Supabase: {isSupabaseConfigured() ? "Aktif" : "Belum Diset"}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full ${
+                  isCloudinaryConfigured()
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                Cloudinary: {isCloudinaryConfigured() ? "Aktif" : "Belum Diset"}
+              </span>
+            </div>
+          </div>
+          <p className="text-[11px] text-apple-ink-muted">
+            Unggah data lokal &amp; gambar base64 ke cloud agar Katalog, Profil, Riwayat Invoice, dan PO tersinkron otomatis lintas perangkat.
+          </p>
+          {migrationStatus && (
+            <div className="text-[11px] font-medium text-apple-blue bg-white px-2.5 py-1.5 rounded border border-blue-200">
+              {migrationStatus}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Cloud className="w-3.5 h-3.5" />}
+              onClick={handleMigrateToCloud}
+              disabled={isMigrating || !isSupabaseConfigured()}
+            >
+              {isMigrating ? "Memproses..." : "Migrasi Data Lokal ke Cloud"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              onClick={handlePullFromCloud}
+              disabled={isMigrating || !isSupabaseConfigured()}
+            >
+              Sinkronkan dari Cloud
+            </Button>
+          </div>
         </div>
 
         {/* Offline Database Full Backup & Restore */}

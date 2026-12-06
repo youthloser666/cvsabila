@@ -22,8 +22,16 @@ import {
   loadInvoicesFromStorage,
   loadProfileFromStorage,
   saveInvoiceToHistory,
+  saveInvoicesToStorage,
   saveProfileToStorage,
 } from "../services/storage";
+import {
+  deleteInvoiceFromCloud,
+  scheduleCloudSync,
+  upsertInvoiceToCloud,
+  upsertProfileToCloud,
+} from "../services/cloudSync";
+import { useAuthStore } from "./useAuthStore";
 import { syncItemsToCurrency } from "../services/currencySync";
 import { useProductStore } from "./useProductStore";
 
@@ -282,6 +290,7 @@ interface InvoiceStore {
   deleteInvoice: (id: string) => void;
   applyTemplate: (template: InvoiceTemplate) => void;
   resetToSample: () => void;
+  hydrateFromCloud: (profile: CompanyProfile | null, invoices: Invoice[]) => void;
 }
 
 export const useInvoiceStore = create<InvoiceStore>((set, get) => {
@@ -309,7 +318,23 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
       updatedAt: new Date().toISOString(),
     };
     saveInvoiceToHistory(updated);
+    scheduleCloudSync(
+      `invoice:${updated.id}`,
+      () => upsertInvoiceToCloud(updated),
+      (status) => useAuthStore.getState().setCloudSyncStatus(status, new Date().toISOString())
+    );
     return updated;
+  };
+
+  const persistInvoiceMeta = (updated: Invoice): Invoice => {
+    const stamped = { ...updated, updatedAt: new Date().toISOString() };
+    saveInvoiceToHistory(stamped);
+    scheduleCloudSync(
+      `invoice:${stamped.id}`,
+      () => upsertInvoiceToCloud(stamped),
+      (status) => useAuthStore.getState().setCloudSyncStatus(status, new Date().toISOString())
+    );
+    return stamped;
   };
 
   return {
@@ -321,7 +346,7 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
 
     setOrientation: (pageOrientation: PageOrientation) => {
       set((state) => ({
-        invoice: { ...state.invoice, pageOrientation },
+        invoice: persistInvoiceMeta({ ...state.invoice, pageOrientation }),
       }));
     },
 
@@ -329,30 +354,35 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
       set((state) => {
         const newProfile = { ...state.profile, ...updatedFields };
         saveProfileToStorage(newProfile);
+        scheduleCloudSync(
+          "company_profile",
+          () => upsertProfileToCloud(newProfile),
+          (status) => useAuthStore.getState().setCloudSyncStatus(status, new Date().toISOString())
+        );
         return {
           profile: newProfile,
-          invoice: {
+          invoice: persistInvoiceMeta({
             ...state.invoice,
             shipper: newProfile,
             shipperSigner: newProfile.authorizedSigner,
             shipperSignatureUrl: newProfile.defaultSignature || null,
-          },
+          }),
         };
       });
     },
 
     updateInvoiceMetadata: (meta) => {
       set((state) => ({
-        invoice: { ...state.invoice, ...meta },
+        invoice: persistInvoiceMeta({ ...state.invoice, ...meta }),
       }));
     },
 
     updateConsignee: (consigneeData) => {
       set((state) => ({
-        invoice: {
+        invoice: persistInvoiceMeta({
           ...state.invoice,
           consignee: { ...state.invoice.consignee, ...consigneeData },
-        },
+        }),
       }));
     },
 
@@ -431,13 +461,13 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
 
     updateTermsAndBanking: (data) => {
       set((state) => ({
-        invoice: { ...state.invoice, ...data },
+        invoice: persistInvoiceMeta({ ...state.invoice, ...data }),
       }));
     },
 
     setSellerSignature: (url) => {
       set((state) => ({
-        invoice: { ...state.invoice, shipperSignatureUrl: url },
+        invoice: persistInvoiceMeta({ ...state.invoice, shipperSignatureUrl: url }),
       }));
     },
 
@@ -471,6 +501,7 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
 
     deleteInvoice: (id) => {
       deleteInvoiceFromHistory(id);
+      deleteInvoiceFromCloud(id).catch(() => {});
       const history = loadInvoicesFromStorage();
       if (history.length > 0) {
         set({ invoice: history[0] });
@@ -511,6 +542,30 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
     resetToSample: () => {
       const fresh = createSampleInvoice(get().profile);
       set({ invoice: recompute(fresh) });
+    },
+
+    hydrateFromCloud: (cloudProfile, cloudInvoices) => {
+      set((state) => {
+        const nextProfile = cloudProfile || state.profile;
+        if (cloudProfile) {
+          saveProfileToStorage(cloudProfile);
+        }
+        if (cloudInvoices.length > 0) {
+          saveInvoicesToStorage(cloudInvoices);
+        }
+        const matchedActive = cloudInvoices.find((inv) => inv.id === state.invoice.id);
+        const nextInvoice =
+          matchedActive ||
+          (cloudInvoices.length > 0
+            ? cloudInvoices[0]
+            : {
+                ...state.invoice,
+                shipper: nextProfile,
+                shipperSigner: nextProfile.authorizedSigner,
+                shipperSignatureUrl: nextProfile.defaultSignature || null,
+              });
+        return { profile: nextProfile, invoice: nextInvoice };
+      });
     },
   };
 });

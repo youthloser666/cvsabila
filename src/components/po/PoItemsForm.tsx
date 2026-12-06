@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { usePoStore } from "../../hooks/usePoStore";
 import { useProductStore } from "../../hooks/useProductStore";
+import { calculatePoLineBreakdown } from "../../models/schemas";
 import { ItemCatalogPreviewCard } from "../editor/ItemCatalogPreviewCard";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -233,6 +234,7 @@ export const PoItemsForm: React.FC = () => {
                   <Input
                     label="Diskon (%)"
                     type="number"
+                    step="any"
                     min="0"
                     max="100"
                     value={item.discountPercent}
@@ -263,19 +265,57 @@ export const PoItemsForm: React.FC = () => {
                     }
                   />
                 </div>
-                <div className="md:col-span-6 bg-white px-3 py-1.5 rounded-sm border border-apple-hairline">
-                  <span className="text-[10px] text-apple-ink-muted block uppercase font-bold">
-                    Amount Baris
-                  </span>
-                  <span className="text-xs font-extrabold text-apple-ink">
-                    {isUsd
-                      ? `$ ${item.amount.toLocaleString("en-US", {
+                {(() => {
+                  const breakdown = calculatePoLineBreakdown(
+                    item.unitPrice,
+                    item.quantity,
+                    item.discountPercent
+                  );
+                  const formatMoney = (val: number) =>
+                    isUsd
+                      ? `$ ${val.toLocaleString("en-US", {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                         })}`
-                      : `IDR ${item.amount.toLocaleString("id-ID")}`}
-                  </span>
-                </div>
+                      : `IDR ${val.toLocaleString("id-ID")}`;
+
+                  return (
+                    <div className="md:col-span-6 bg-white px-3 py-1.5 rounded-sm border border-apple-hairline">
+                      {breakdown.discountPercent > 0 ? (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] text-apple-blue block uppercase font-bold">
+                            Harga Aktual (Diskon {breakdown.discountPercent}%)
+                          </span>
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="line-through text-apple-ink-muted">
+                              {formatMoney(breakdown.grossAmount)}
+                            </span>
+                            <span className="text-red-600 font-semibold">
+                              -{formatMoney(breakdown.discountAmount)}
+                            </span>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs font-extrabold text-apple-ink">
+                              {formatMoney(breakdown.actualAmount)}
+                            </span>
+                            <span className="text-[10px] text-apple-ink-muted">
+                              ({formatMoney(breakdown.actualUnitPrice)} / {item.unit || "PCS"})
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="text-[10px] text-apple-ink-muted block uppercase font-bold">
+                            Amount Baris
+                          </span>
+                          <span className="text-xs font-extrabold text-apple-ink">
+                            {formatMoney(item.amount)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {matchedCatalog ? (

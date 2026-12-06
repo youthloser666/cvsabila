@@ -21,7 +21,14 @@ import {
   loadPosFromStorage,
   loadProfileFromStorage,
   savePoToHistory,
+  savePosToStorage,
 } from "../services/storage";
+import {
+  deletePoFromCloud,
+  scheduleCloudSync,
+  upsertPoToCloud,
+} from "../services/cloudSync";
+import { useAuthStore } from "./useAuthStore";
 import { useProductStore } from "./useProductStore";
 
 export const DEFAULT_PO_NOTES: string[] = [
@@ -361,6 +368,7 @@ interface PoStore {
   duplicatePo: (source: PurchaseOrder) => void;
   deletePo: (id: string) => void;
   resetToSamplePo: () => void;
+  hydrateFromCloud: (pos: PurchaseOrder[]) => void;
 }
 
 export const usePoStore = create<PoStore>((set, get) => {
@@ -393,6 +401,11 @@ export const usePoStore = create<PoStore>((set, get) => {
       updatedAt: new Date().toISOString(),
     };
     savePoToHistory(updated);
+    scheduleCloudSync(
+      `po:${updated.id}`,
+      () => upsertPoToCloud(updated),
+      (status) => useAuthStore.getState().setCloudSyncStatus(status, new Date().toISOString())
+    );
     return updated;
   };
 
@@ -594,6 +607,7 @@ export const usePoStore = create<PoStore>((set, get) => {
 
     deletePo: (id) => {
       deletePoFromHistory(id);
+      deletePoFromCloud(id).catch(() => {});
       const history = loadPosFromStorage();
       if (history.length > 0) {
         set({ po: history[0] });
@@ -606,6 +620,15 @@ export const usePoStore = create<PoStore>((set, get) => {
       const profile = loadProfileFromStorage() || DEFAULT_COMPANY_PROFILE;
       const sample = createSamplePo(profile);
       set({ po: recompute(sample) });
+    },
+
+    hydrateFromCloud: (cloudPos) => {
+      if (cloudPos.length === 0) return;
+      savePosToStorage(cloudPos);
+      set((state) => {
+        const matchedActive = cloudPos.find((p) => p.id === state.po.id);
+        return { po: matchedActive || cloudPos[0] };
+      });
     },
   };
 });

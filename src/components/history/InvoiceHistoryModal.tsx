@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Search, FolderOpen, Copy, Trash2, Calendar, User, Package } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
-import { loadInvoicesFromStorage } from "../../services/storage";
+import { loadInvoicesFromStorage, saveInvoicesToStorage } from "../../services/storage";
+import { fetchCloudInvoices } from "../../services/cloudSync";
 import { Invoice } from "../../models/types";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
@@ -15,9 +16,20 @@ export const InvoiceHistoryModal: React.FC<InvoiceHistoryModalProps> = ({ isOpen
   const { loadInvoice, duplicateInvoice, deleteInvoice } = useInvoiceStore();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const refreshList = () => {
+  const refreshList = async () => {
     setInvoices(loadInvoicesFromStorage());
+    setIsRefreshing(true);
+    try {
+      const cloudList = await fetchCloudInvoices();
+      if (cloudList) {
+        saveInvoicesToStorage(cloudList);
+        setInvoices(cloudList);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   useEffect(() => {
@@ -54,6 +66,11 @@ export const InvoiceHistoryModal: React.FC<InvoiceHistoryModalProps> = ({ isOpen
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Riwayat Pembuatan Invoice" maxWidth="2xl">
       <div className="space-y-4">
+        {isRefreshing && (
+          <div className="text-[11px] font-medium text-apple-blue">
+            Menyinkronkan riwayat invoice dari cloud...
+          </div>
+        )}
         {/* Search bar */}
         <div className="relative">
           <Search className="w-4 h-4 text-apple-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />

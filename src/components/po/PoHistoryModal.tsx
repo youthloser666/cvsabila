@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Copy, Trash2, FileText, FolderOpen } from "lucide-react";
 import { usePoStore } from "../../hooks/usePoStore";
-import { loadPosFromStorage } from "../../services/storage";
+import { loadPosFromStorage, savePosToStorage } from "../../services/storage";
+import { fetchCloudPurchaseOrders } from "../../services/cloudSync";
 import { PurchaseOrder } from "../../models/types";
 import { Modal } from "../ui/Modal";
 import { Button } from "../ui/Button";
@@ -16,9 +17,28 @@ export const PoHistoryModal: React.FC<PoHistoryModalProps> = ({
   onClose,
 }) => {
   const { po: activePo, loadPo, duplicatePo, deletePo } = usePoStore();
-  const [refreshTick, setRefreshTick] = useState(0);
+  const [history, setHistory] = useState<PurchaseOrder[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const history: PurchaseOrder[] = isOpen ? loadPosFromStorage() : [];
+  const refreshList = async () => {
+    setHistory(loadPosFromStorage());
+    setIsRefreshing(true);
+    try {
+      const cloudPos = await fetchCloudPurchaseOrders();
+      if (cloudPos) {
+        savePosToStorage(cloudPos);
+        setHistory(cloudPos);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      refreshList();
+    }
+  }, [isOpen]);
 
   const handleLoad = (item: PurchaseOrder) => {
     loadPo(item);
@@ -33,7 +53,7 @@ export const PoHistoryModal: React.FC<PoHistoryModalProps> = ({
   const handleDelete = (id: string) => {
     if (confirm("Hapus Purchase Order ini dari riwayat?")) {
       deletePo(id);
-      setRefreshTick((t) => t + 1);
+      refreshList();
     }
   };
 
@@ -44,10 +64,17 @@ export const PoHistoryModal: React.FC<PoHistoryModalProps> = ({
       title="Riwayat Purchase Order (PO)"
       maxWidth="xl"
     >
-      <div className="space-y-4" data-tick={refreshTick}>
-        <p className="text-xs text-apple-ink-muted">
-          Daftar Purchase Order yang pernah dibuat dan disimpan secara lokal.
-        </p>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-apple-ink-muted">
+            Daftar Purchase Order yang tersimpan di cloud &amp; cache lokal.
+          </p>
+          {isRefreshing && (
+            <span className="text-[11px] font-medium text-apple-blue">
+              Menyinkronkan...
+            </span>
+          )}
+        </div>
 
         {history.length === 0 ? (
           <div className="text-center py-8 border border-dashed border-apple-hairline rounded-md text-xs text-apple-ink-muted">

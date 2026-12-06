@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Camera, Image as ImageIcon, Trash2, X } from "lucide-react";
 import { useProductStore } from "../../hooks/useProductStore";
 import { ProductMaster } from "../../models/types";
+import { compressImageDataUrl } from "../../services/imagePicker";
+import { isCloudinaryConfigured, uploadAssetOrFallback } from "../../services/cloudinary";
 
 export const ProductFormModal: React.FC = () => {
   const {
@@ -22,6 +24,7 @@ export const ProductFormModal: React.FC = () => {
   const [dimH, setDimH] = useState<string>("");
   const [priceIdr, setPriceIdr] = useState<string>("");
   const [priceUsd, setPriceUsd] = useState<string>("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,9 +65,26 @@ export const ProductFormModal: React.FC = () => {
       return;
     }
 
+    setError(null);
+    setIsUploadingImage(true);
     const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoUrl(reader.result as string);
+    reader.onload = async () => {
+      try {
+        const raw = reader.result as string;
+        const compressed = await compressImageDataUrl(raw, {
+          maxDimension: 400,
+          quality: 0.8,
+        });
+        const finalUrl = isCloudinaryConfigured()
+          ? await uploadAssetOrFallback(compressed, "products", compressed)
+          : compressed;
+        setPhotoUrl(finalUrl);
+      } finally {
+        setIsUploadingImage(false);
+      }
+    };
+    reader.onerror = () => {
+      setIsUploadingImage(false);
     };
     reader.readAsDataURL(file);
   };
@@ -202,11 +222,12 @@ export const ProductFormModal: React.FC = () => {
               <div className="flex flex-col gap-2">
                 <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 cursor-pointer transition">
                   <Camera className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Pilih Foto</span>
+                  <span>{isUploadingImage ? "Mengunggah..." : "Pilih Foto"}</span>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handleImageUpload}
+                    disabled={isUploadingImage}
                     className="hidden"
                   />
                 </label>
