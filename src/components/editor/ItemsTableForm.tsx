@@ -26,7 +26,20 @@ export const ItemsTableForm: React.FC = () => {
     removeCharge,
   } = useInvoiceStore();
 
-  const { products, getProductByCode, openCreateModal } = useProductStore();
+  const { products, openCreateModal } = useProductStore();
+
+  const findCatalogMatch = (productCode: string, description: string) => {
+    const codeNorm = productCode.trim().toUpperCase();
+    const descNorm = description.trim().toLowerCase();
+    return (
+      products.find(
+        (p) =>
+          p.code.trim().toUpperCase() === codeNorm &&
+          p.description.trim().toLowerCase() === descNorm
+      ) ||
+      products.find((p) => p.code.trim().toUpperCase() === codeNorm)
+    );
+  };
 
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
   const isUsd = invoice.currency === "USD";
@@ -87,26 +100,24 @@ export const ItemsTableForm: React.FC = () => {
     }
   };
 
-  const handleCodeChange = (itemId: string, newCode: string) => {
-    const matched = getProductByCode(newCode);
-    if (matched) {
-      const unitPrice =
-        isUsd && matched.priceUsd != null ? matched.priceUsd : matched.priceIdr;
+  const handleProductSelect = (itemId: string, productId: string) => {
+    const matched = products.find((p) => p.id === productId);
+    if (!matched) return;
 
-      updateItem(itemId, {
-        productCode: matched.code,
-        description: matched.description,
-        colour: matched.colour,
-        unitPrice,
-        dimDia: matched.dimDia,
-        dimL: matched.dimL,
-        dimW: matched.dimW,
-        dimH: matched.dimH,
-        photoUrl: matched.photoUrl || undefined,
-      });
-    } else {
-      updateItem(itemId, { productCode: newCode });
-    }
+    const unitPrice =
+      isUsd && matched.priceUsd != null ? matched.priceUsd : matched.priceIdr;
+
+    updateItem(itemId, {
+      productCode: matched.code,
+      description: matched.description,
+      colour: matched.colour,
+      unitPrice,
+      dimDia: matched.dimDia,
+      dimL: matched.dimL,
+      dimW: matched.dimW,
+      dimH: matched.dimH,
+      photoUrl: matched.photoUrl || null,
+    });
   };
 
   const handlePhotoUpload = async (itemId: string) => {
@@ -126,15 +137,6 @@ export const ItemsTableForm: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* HTML Datalist for fast code autocomplete */}
-      <datalist id="catalog-codes-list">
-        {products.map((p) => (
-          <option key={p.id} value={p.code}>
-            {p.description} ({p.colour})
-          </option>
-        ))}
-      </datalist>
-
       {/* Header */}
       <div className="flex items-center justify-between border-b border-apple-divider pb-3">
         <div>
@@ -142,7 +144,7 @@ export const ItemsTableForm: React.FC = () => {
             Produk & Biaya Invoice
           </h3>
           <p className="text-xs text-apple-ink-muted">
-            Cukup masukkan <strong>Kode Barang</strong> dan <strong>Kuantitas (QTY)</strong>. Data spesifikasi & harga otomatis diambil dari database lokal.
+            Pilih kode barang dari Master Katalog dan isi <strong>Kuantitas (QTY)</strong>. Spesifikasi, foto & harga otomatis diisi dari database.
           </p>
         </div>
         <Button
@@ -158,7 +160,7 @@ export const ItemsTableForm: React.FC = () => {
       {/* Items list */}
       <div className="space-y-3">
         {invoice.items.map((item, index) => {
-          const matched = getProductByCode(item.productCode);
+          const matched = findCatalogMatch(item.productCode, item.description);
           const isExpanded = !!expandedItemIds[item.id];
 
           return (
@@ -167,13 +169,16 @@ export const ItemsTableForm: React.FC = () => {
               className="p-3.5 bg-white border border-apple-hairline rounded-lg shadow-sm space-y-3 transition-all"
             >
               {/* Item Card Header */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-apple-ink bg-apple-parchment px-2 py-0.5 rounded-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-apple-ink bg-apple-parchment px-2 py-0.5 rounded-sm shrink-0">
                     #{index + 1}
                   </span>
+                  <span className="text-[11px] font-semibold text-apple-ink truncate">
+                    {item.productCode} — {item.description}
+                  </span>
                   {!matched && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                    <div className="flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 shrink-0">
                       <AlertCircle className="w-3 h-3 text-amber-600" />
                       <span>Belum di database katalog</span>
                       <button
@@ -217,34 +222,24 @@ export const ItemsTableForm: React.FC = () => {
               <div className="grid grid-cols-12 gap-3 items-end">
                 {/* Kode Barang (CODE) */}
                 <div className="col-span-7">
-                  <label className="block text-xs font-semibold text-apple-ink mb-1">
-                    KODE BARANG (CODE) *
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-apple-ink-muted mb-1">
+                    Kode (CODE)
                   </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      list="catalog-codes-list"
-                      value={item.productCode}
-                      onChange={(e) => handleCodeChange(item.id, e.target.value)}
-                      placeholder="Pilih/ketik kode (misal ST - 020)"
-                      className="flex-1 px-3 py-2 text-xs bg-white border border-apple-hairline rounded-md text-apple-ink font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-apple-blue"
-                    />
-                    {products.length > 0 && (
-                      <select
-                        value={item.productCode}
-                        onChange={(e) => handleCodeChange(item.id, e.target.value)}
-                        className="px-2 py-2 text-xs bg-slate-50 border border-apple-hairline rounded-md text-slate-700 outline-none hover:bg-slate-100 transition cursor-pointer"
-                        title="Pilih dari daftar database katalog"
-                      >
-                        <option value="">Pilih...</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.code}>
-                            {p.code} - {p.description}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
+                  <select
+                    value={matched ? matched.id : ""}
+                    onChange={(e) => {
+                      if (e.target.value) handleProductSelect(item.id, e.target.value);
+                    }}
+                    className="w-full px-2.5 py-2 text-xs bg-white border border-apple-hairline rounded-md focus:outline-none focus:ring-2 focus:ring-apple-blue font-semibold text-apple-ink"
+                    title="Pilih dari daftar database katalog"
+                  >
+                    <option value="">-- Pilih Kode Barang --</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} — {p.description}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Kuantitas (QTY) & Subtotal */}
@@ -318,6 +313,13 @@ export const ItemsTableForm: React.FC = () => {
                     </div>
 
                     <div className="col-span-9 space-y-2">
+                      <Input
+                        label="Kode Barang (Custom)"
+                        value={item.productCode}
+                        onChange={(e) =>
+                          updateItem(item.id, { productCode: e.target.value })
+                        }
+                      />
                       <Input
                         label="Deskripsi Barang"
                         value={item.description}

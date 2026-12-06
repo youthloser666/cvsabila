@@ -6,6 +6,9 @@ import {
   Cloud,
   Lock,
   LogOut,
+  Package,
+  History,
+  Settings,
 } from "lucide-react";
 import { useInvoiceStore } from "./hooks/useInvoiceStore";
 import { usePoStore } from "./hooks/usePoStore";
@@ -18,10 +21,9 @@ import { InvoiceEditor } from "./components/editor/InvoiceEditor";
 import { A4DocumentCanvas } from "./components/preview/A4DocumentCanvas";
 import { PoEditor } from "./components/po/PoEditor";
 import { PoA4DocumentCanvas } from "./components/po/PoA4DocumentCanvas";
-import { PoHistoryModal } from "./components/po/PoHistoryModal";
 import { ToolbarControls } from "./components/preview/ToolbarControls";
 import { BrandingModal } from "./components/branding/BrandingModal";
-import { InvoiceHistoryModal } from "./components/history/InvoiceHistoryModal";
+import { UnifiedHistoryModal } from "./components/history/UnifiedHistoryModal";
 import { ProductCatalogModal } from "./components/catalog/ProductCatalogModal";
 import { ProductFormModal } from "./components/catalog/ProductFormModal";
 import { useProductStore } from "./hooks/useProductStore";
@@ -128,7 +130,37 @@ const AppWorkspace: React.FC = () => {
         </div>
 
         {/* Right Info Badges & Quick Action */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Package className="w-3.5 h-3.5" />}
+            onClick={() => openCatalogModal()}
+            title="Kelola master kode dan memory barang"
+          >
+            Katalog Barang
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<History className="w-3.5 h-3.5" />}
+            onClick={() => setIsHistoryOpen(true)}
+            title="Buka semua riwayat Invoice & Purchase Order"
+          >
+            Riwayat
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Settings className="w-3.5 h-3.5" />}
+            onClick={() => setIsBrandingOpen(true)}
+            title="Pengaturan Header, Logo & Backup"
+          >
+            Header
+          </Button>
+
           <Button
             variant="secondary"
             size="sm"
@@ -255,11 +287,7 @@ const AppWorkspace: React.FC = () => {
         >
           {/* Preview Toolbar */}
           <div className="shrink-0">
-            <ToolbarControls
-              onOpenBranding={() => setIsBrandingOpen(true)}
-              onOpenHistory={() => setIsHistoryOpen(true)}
-              onOpenCatalog={() => openCatalogModal()}
-            />
+            <ToolbarControls />
           </div>
 
           {/* Virtual A4 Canvas Viewport */}
@@ -275,17 +303,11 @@ const AppWorkspace: React.FC = () => {
         onClose={() => setIsBrandingOpen(false)}
       />
 
-      {isPo ? (
-        <PoHistoryModal
-          isOpen={isHistoryOpen}
-          onClose={() => setIsHistoryOpen(false)}
-        />
-      ) : (
-        <InvoiceHistoryModal
-          isOpen={isHistoryOpen}
-          onClose={() => setIsHistoryOpen(false)}
-        />
-      )}
+      <UnifiedHistoryModal
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        initialTab={activeMode}
+      />
 
       <ProductCatalogModal />
       <ProductFormModal />

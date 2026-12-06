@@ -473,7 +473,10 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
 
     createNewInvoice: () => {
       const history = loadInvoicesFromStorage();
-      const existingNumbers = history.map((inv) => inv.invoiceNumber);
+      const existingNumbers = [
+        ...history.map((inv) => inv.invoiceNumber),
+        get().invoice.invoiceNumber,
+      ].filter(Boolean);
       const nextNumber = generateNextInvoiceNumber(existingNumbers);
       const fresh = createDefaultInvoice(get().profile, nextNumber);
       fresh.issueDate = new Date().toISOString().split("T")[0];
@@ -486,7 +489,11 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
 
     duplicateInvoice: (source) => {
       const history = loadInvoicesFromStorage();
-      const existingNumbers = history.map((inv) => inv.invoiceNumber);
+      const existingNumbers = [
+        ...history.map((inv) => inv.invoiceNumber),
+        get().invoice.invoiceNumber,
+        source.invoiceNumber,
+      ].filter(Boolean);
       const nextNumber = generateNextInvoiceNumber(existingNumbers);
       const duplicated: Invoice = {
         ...source,
@@ -506,7 +513,8 @@ export const useInvoiceStore = create<InvoiceStore>((set, get) => {
       if (history.length > 0) {
         set({ invoice: history[0] });
       } else {
-        get().createNewInvoice();
+        const fresh = createDefaultInvoice(get().profile);
+        set({ invoice: recompute(fresh) });
       }
     },
 

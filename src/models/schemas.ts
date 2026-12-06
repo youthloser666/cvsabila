@@ -145,20 +145,39 @@ export function generateNextInvoiceNumber(
 
   let maxSeq = 25; // Base starting point so the first default is 026
   let matchedSuffix = defaultSuffix;
+  let padWidth = 3;
 
   for (const num of existingNumbers) {
-    const match = num.match(/^(\d+)\/(.*)$/);
+    const match = num.trim().match(/^(\d+)(\/.*)?$/);
     if (match) {
       const val = parseInt(match[1], 10);
-      if (!isNaN(val) && val > maxSeq) {
+      if (!isNaN(val) && val >= maxSeq) {
         maxSeq = val;
-        matchedSuffix = `/${match[2]}`;
+        padWidth = Math.max(3, match[1].length);
+        matchedSuffix = match[2] || defaultSuffix;
       }
     }
   }
 
   const nextSeq = maxSeq + 1;
-  return `${String(nextSeq).padStart(3, "0")}${matchedSuffix}`;
+  return `${String(nextSeq).padStart(padWidth, "0")}${matchedSuffix}`;
+}
+
+export function incrementInvoiceNumber(
+  currentNumber: string,
+  fallbackHistory: string[] = [],
+  fallbackYear = "2026"
+): string {
+  const match = currentNumber.trim().match(/^(\d+)(\/.*)?$/);
+  if (match) {
+    const val = parseInt(match[1], 10);
+    if (!isNaN(val)) {
+      const width = Math.max(3, match[1].length);
+      const suffix = match[2] || `/PI/SMK-SL-V/${fallbackYear}`;
+      return `${String(val + 1).padStart(width, "0")}${suffix}`;
+    }
+  }
+  return generateNextInvoiceNumber(fallbackHistory, fallbackYear);
 }
 
 // Purchase Order (PO) Schemas & Helpers
@@ -295,19 +314,41 @@ export function generateNextPoNumber(
   }
 
   let maxSeq = 13; // Base starting point so the first default is PO.014
+  let matchedPrefix = "PO.";
   let matchedSuffix = defaultSuffix;
+  let padWidth = 3;
 
   for (const num of existingNumbers) {
-    const match = num.match(/^PO\.(\d+)\/(.*)$/i);
+    const match = num.trim().match(/^(PO[.\-\s]*)(\d+)(\/.*)?$/i);
     if (match) {
-      const val = parseInt(match[1], 10);
-      if (!isNaN(val) && val > maxSeq) {
+      const val = parseInt(match[2], 10);
+      if (!isNaN(val) && val >= maxSeq) {
         maxSeq = val;
-        matchedSuffix = `/${match[2]}`;
+        matchedPrefix = match[1];
+        padWidth = Math.max(3, match[2].length);
+        matchedSuffix = match[3] || defaultSuffix;
       }
     }
   }
 
   const nextSeq = maxSeq + 1;
-  return `PO.${String(nextSeq).padStart(3, "0")}${matchedSuffix}`;
+  return `${matchedPrefix}${String(nextSeq).padStart(padWidth, "0")}${matchedSuffix}`;
+}
+
+export function incrementPoNumber(
+  currentNumber: string,
+  fallbackHistory: string[] = [],
+  fallbackYear = "2026"
+): string {
+  const match = currentNumber.trim().match(/^(PO[.\-\s]*)(\d+)(\/.*)?$/i);
+  if (match) {
+    const val = parseInt(match[2], 10);
+    if (!isNaN(val)) {
+      const prefix = match[1];
+      const width = Math.max(3, match[2].length);
+      const suffix = match[3] || `/SMK-V/${fallbackYear}`;
+      return `${prefix}${String(val + 1).padStart(width, "0")}${suffix}`;
+    }
+  }
+  return generateNextPoNumber(fallbackHistory, fallbackYear);
 }

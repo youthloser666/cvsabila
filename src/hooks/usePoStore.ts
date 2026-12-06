@@ -582,7 +582,10 @@ export const usePoStore = create<PoStore>((set, get) => {
     createNewPo: () => {
       const profile = loadProfileFromStorage() || DEFAULT_COMPANY_PROFILE;
       const history = loadPosFromStorage();
-      const existingNumbers = history.map((p) => p.poNumber);
+      const existingNumbers = [
+        ...history.map((p) => p.poNumber),
+        get().po.poNumber,
+      ].filter(Boolean);
       const nextNumber = generateNextPoNumber(existingNumbers);
       const fresh = createDefaultPo(profile, nextNumber);
       set({ po: recompute(fresh) });
@@ -592,7 +595,11 @@ export const usePoStore = create<PoStore>((set, get) => {
 
     duplicatePo: (source) => {
       const history = loadPosFromStorage();
-      const existingNumbers = history.map((p) => p.poNumber);
+      const existingNumbers = [
+        ...history.map((p) => p.poNumber),
+        get().po.poNumber,
+        source.poNumber,
+      ].filter(Boolean);
       const nextNumber = generateNextPoNumber(existingNumbers);
       const duplicated: PurchaseOrder = {
         ...source,
@@ -612,7 +619,9 @@ export const usePoStore = create<PoStore>((set, get) => {
       if (history.length > 0) {
         set({ po: history[0] });
       } else {
-        get().createNewPo();
+        const profile = loadProfileFromStorage() || DEFAULT_COMPANY_PROFILE;
+        const fresh = createDefaultPo(profile);
+        set({ po: recompute(fresh) });
       }
     },
 

@@ -2,7 +2,7 @@ import React from "react";
 import { Sparkles } from "lucide-react";
 import { usePoStore } from "../../hooks/usePoStore";
 import { loadPosFromStorage } from "../../services/storage";
-import { generateNextPoNumber } from "../../models/schemas";
+import { incrementPoNumber } from "../../models/schemas";
 import { Input } from "../ui/Input";
 
 export const PoVendorForm: React.FC = () => {
@@ -17,7 +17,7 @@ export const PoVendorForm: React.FC = () => {
   const handleRegenerateNumber = () => {
     const history = loadPosFromStorage();
     const existing = history.map((p) => p.poNumber);
-    const nextNum = generateNextPoNumber(existing);
+    const nextNum = incrementPoNumber(po.poNumber, existing);
     updatePoMetadata({ poNumber: nextNum });
   };
 

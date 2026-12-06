@@ -5,27 +5,14 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCw,
-  Settings,
   RefreshCw,
-  History,
-  Package,
 } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
 import { usePoStore } from "../../hooks/usePoStore";
 import { useExportEngine } from "../../hooks/useExportEngine";
 import { Button } from "../ui/Button";
 
-interface ToolbarControlsProps {
-  onOpenBranding: () => void;
-  onOpenHistory?: () => void;
-  onOpenCatalog?: () => void;
-}
-
-export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
-  onOpenBranding,
-  onOpenHistory,
-  onOpenCatalog,
-}) => {
+export const ToolbarControls: React.FC = () => {
   const { invoice, setOrientation, zoom, setZoom, resetToSample } = useInvoiceStore();
   const {
     activeMode,
@@ -98,32 +85,8 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
         </Button>
       </div>
 
-      {/* Right: Actions, History, Templates, & Exports */}
+      {/* Right: Reset & Exports */}
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        {onOpenHistory && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenHistory}
-            icon={<History className="w-3.5 h-3.5" />}
-            title="Buka riwayat invoice tersimpan"
-          >
-            Riwayat
-          </Button>
-        )}
-
-        {onOpenCatalog && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onOpenCatalog}
-            icon={<Package className="w-3.5 h-3.5" />}
-            title="Kelola master kode dan memory barang"
-          >
-            Katalog Barang
-          </Button>
-        )}
-
         <Button
           variant="ghost"
           size="sm"
@@ -136,15 +99,6 @@ export const ToolbarControls: React.FC<ToolbarControlsProps> = ({
           }
         >
           Reset Contoh
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onOpenBranding}
-          icon={<Settings className="w-3.5 h-3.5" />}
-        >
-          Logo & Kop
         </Button>
 
         {/* Export Image */}

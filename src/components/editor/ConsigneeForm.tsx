@@ -2,7 +2,7 @@ import React from "react";
 import { Sparkles } from "lucide-react";
 import { useInvoiceStore } from "../../hooks/useInvoiceStore";
 import { loadInvoicesFromStorage } from "../../services/storage";
-import { generateNextInvoiceNumber } from "../../models/schemas";
+import { incrementInvoiceNumber } from "../../models/schemas";
 import { Input } from "../ui/Input";
 
 export const ConsigneeForm: React.FC = () => {
@@ -17,7 +17,7 @@ export const ConsigneeForm: React.FC = () => {
   const handleRegenerateNumber = () => {
     const history = loadInvoicesFromStorage();
     const existing = history.map((inv) => inv.invoiceNumber);
-    const nextNum = generateNextInvoiceNumber(existing);
+    const nextNum = incrementInvoiceNumber(invoice.invoiceNumber, existing);
     updateInvoiceMetadata({ invoiceNumber: nextNum });
   };
 

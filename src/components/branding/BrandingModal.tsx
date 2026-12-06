@@ -167,7 +167,7 @@ export const BrandingModal: React.FC<BrandingModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Pengaturan Branding & Header Perusahaan" maxWidth="xl">
+    <Modal isOpen={isOpen} onClose={onClose} title="Pengaturan Header & Branding Perusahaan" maxWidth="xl">
       <div className="space-y-6">
         {/* Logo Section */}
         <div>

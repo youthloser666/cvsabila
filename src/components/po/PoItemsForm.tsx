@@ -16,7 +16,20 @@ import { Input } from "../ui/Input";
 
 export const PoItemsForm: React.FC = () => {
   const { po, addPoItem, updatePoItem, removePoItem } = usePoStore();
-  const { products, getProductByCode, openCreateModal } = useProductStore();
+  const { products, openCreateModal } = useProductStore();
+
+  const findCatalogMatch = (productCode: string, description: string) => {
+    const codeNorm = productCode.trim().toUpperCase();
+    const descNorm = description.trim().toLowerCase();
+    return (
+      products.find(
+        (p) =>
+          p.code.trim().toUpperCase() === codeNorm &&
+          p.description.trim().toLowerCase() === descNorm
+      ) ||
+      products.find((p) => p.code.trim().toUpperCase() === codeNorm)
+    );
+  };
 
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
   const isUsd = po.currency === "USD";
@@ -68,25 +81,23 @@ export const PoItemsForm: React.FC = () => {
     }
   };
 
-  const handleCodeChange = (itemId: string, newCode: string) => {
-    const matched = getProductByCode(newCode);
-    if (matched) {
-      const unitPrice =
-        isUsd && matched.priceUsd != null ? matched.priceUsd : matched.priceIdr;
+  const handleProductSelect = (itemId: string, productId: string) => {
+    const matched = products.find((p) => p.id === productId);
+    if (!matched) return;
 
-      updatePoItem(itemId, {
-        productCode: matched.code,
-        description: matched.description,
-        unitPrice,
-        dimDia: matched.dimDia,
-        dimL: matched.dimL,
-        dimW: matched.dimW,
-        dimH: matched.dimH,
-        photoUrl: matched.photoUrl || null,
-      });
-    } else {
-      updatePoItem(itemId, { productCode: newCode });
-    }
+    const unitPrice =
+      isUsd && matched.priceUsd != null ? matched.priceUsd : matched.priceIdr;
+
+    updatePoItem(itemId, {
+      productCode: matched.code,
+      description: matched.description,
+      unitPrice,
+      dimDia: matched.dimDia,
+      dimL: matched.dimL,
+      dimW: matched.dimW,
+      dimH: matched.dimH,
+      photoUrl: matched.photoUrl || null,
+    });
   };
 
   return (
@@ -109,14 +120,6 @@ export const PoItemsForm: React.FC = () => {
         </Button>
       </div>
 
-      <datalist id="po-catalog-product-codes">
-        {products.map((p) => (
-          <option key={p.id} value={p.code}>
-            {p.code} — {p.description} ({p.colour})
-          </option>
-        ))}
-      </datalist>
-
       <div className="space-y-3">
         {po.items.length === 0 && (
           <div className="p-6 text-center border border-dashed border-apple-hairline rounded-md bg-apple-parchment/40 text-xs text-apple-ink-muted">
@@ -125,7 +128,7 @@ export const PoItemsForm: React.FC = () => {
         )}
 
         {po.items.map((item, idx) => {
-          const matchedCatalog = getProductByCode(item.productCode);
+          const matchedCatalog = findCatalogMatch(item.productCode, item.description);
           const isExpanded = !!expandedItemIds[item.id];
 
           return (
@@ -179,15 +182,15 @@ export const PoItemsForm: React.FC = () => {
                     Kode (CODE)
                   </label>
                   <select
-                    value={matchedCatalog ? matchedCatalog.code : ""}
+                    value={matchedCatalog ? matchedCatalog.id : ""}
                     onChange={(e) => {
-                      if (e.target.value) handleCodeChange(item.id, e.target.value);
+                      if (e.target.value) handleProductSelect(item.id, e.target.value);
                     }}
                     className="w-full px-2.5 py-1.5 text-xs bg-white border border-apple-hairline rounded-sm focus:outline-none focus:ring-2 focus:ring-apple-blue font-semibold text-apple-ink"
                   >
                     <option value="">-- Pilih Kode Barang --</option>
                     {products.map((p) => (
-                      <option key={p.id} value={p.code}>
+                      <option key={p.id} value={p.id}>
                         {p.code} — {p.description}
                       </option>
                     ))}
